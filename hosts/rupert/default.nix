@@ -58,11 +58,6 @@
       depends = [ "/storage" ];
     };
 
-    # "/storage/downloads" = {
-    #   device = "/storage/music/media/downloads";
-    #   fsType = "none";
-    #   options = [ "bind" ];
-    # };
 
     "/export/storage" = {
       device = "/storage";
@@ -71,10 +66,6 @@
       depends = [ "/storage" ];
     };
 
-    # "/export/storage/music" = {
-    #   device = "/storage/music";
-    #   options = [ "bind" ];
-    # };
 
     "/export/backup" = {
       device = "/backup";

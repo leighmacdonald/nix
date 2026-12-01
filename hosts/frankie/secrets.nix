@@ -1,7 +1,11 @@
 { username, ... }:
 {
   sops.secrets = {
-    gh_pat_general = { };
+    # Read by the runtime GitHub MCP wrapper as the user, not root.
+    gh_pat_general = {
+      owner = username;
+      mode = "0400";
+    };
     gh_pat_tools = { };
     hf_token = { };
     opencode_env = {

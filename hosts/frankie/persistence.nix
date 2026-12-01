@@ -70,6 +70,7 @@
         ".config/tf-tui"
         ".config/orca"
         ".config/rtk"
+        ".config/MusicBrainz"
         "Android"
         ".logseq"
         ".cache"

@@ -1,7 +1,7 @@
 {
   programs.beets = {
     # (re) import files
-    # beet import /storage/music/root/managed -a -wp -q
+    # beet import /storage/music/umsorted
     enable = true;
     mpdIntegration = {
       enableStats = true;
@@ -36,9 +36,9 @@
         "unimported"
         "lastimport"
       ];
-      directory = "/storage/music/root";
+      directory = "/storage/music/managed";
       import = {
-        write = true;
+        move = true;
         copy = false;
         resume = true;
       };
@@ -46,7 +46,7 @@
         user = "roto69";
       };
       chroma = {
-        auto = true;
+        auto = false;
       };
       include = [
         "/run/secrets/beets.yaml"
@@ -57,7 +57,7 @@
       };
       smartplaylist = {
         playlist_dir = "/storage/music/playlists";
-        relative_to = "/storage/music/root";
+        relative_to = "/storage/music";
         forward_slash = false;
         playlists = [
           {
@@ -78,8 +78,8 @@
         formats = [
           "m3u"
         ];
-        dir = "/storage/music/root";
-        relative_to = "/storage/music/root";
+        dir = "/storage/music";
+        relative_to = "/storage/music";
         m3u_name = "latest.m3u";
       };
       web = {

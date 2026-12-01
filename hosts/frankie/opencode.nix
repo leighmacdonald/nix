@@ -34,6 +34,15 @@ let
       mainProgram = "opencode";
     };
   };
+  # The GitHub MCP needs a PAT. Keep it out of the (world-readable) Nix store
+  # by reading the sops secret at runtime and passing it into the container.
+  githubMcp = pkgs.writeShellScriptBin "github-mcp" ''
+    set -euo pipefail
+    export GITHUB_PERSONAL_ACCESS_TOKEN="$(${pkgs.coreutils}/bin/cat /run/secrets/gh_pat_general)"
+    exec ${pkgs.docker}/bin/docker run -i --rm \
+      -e GITHUB_PERSONAL_ACCESS_TOKEN \
+      ghcr.io/github/github-mcp-server
+  '';
 in
 {
   stylix.targets.opencode.enable = false;
@@ -209,21 +218,8 @@ in
       mcp = {
         github = {
           type = "local";
-          command = [
-            "docker"
-            "run"
-            "-i"
-            "--rm"
-            "-p"
-            "127.0.0.1:8085:8085"
-            "-e"
-            "GITHUB_OAUTH_CALLBACK_PORT"
-            "ghcr.io/github/github-mcp-server"
-          ];
+          command = [ "${githubMcp}/bin/github-mcp" ];
           enabled = true;
-          environment = {
-            "GITHUB_OAUTH_CALLBACK_PORT" = "8085";
-          };
         };
       };
       #      lsp = {

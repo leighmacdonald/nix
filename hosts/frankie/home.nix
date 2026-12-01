@@ -116,6 +116,8 @@
       mutagen
       depotdownloader
       mpv
+      pkgsUnstable.picard
+      pkgsUnstable.chromaprint
       lldb
       weechat
       playerctl

@@ -1,13 +1,12 @@
 let
-  listenAddress = "192.168.0.200:6600";
-  musicDirectory = "/storage/music/root";
+  musicDirectory = "/storage/music";
 in
 {
   services = {
     mpd = {
       enable = true;
       inherit musicDirectory;
-      playlistDirectory = "/storage/music/root/playlists";
+      playlistDirectory = "/storage/music/playlists";
       dbFile = null; # Must be null when using remote database / stellite mode
       network = {
         startWhenNeeded = false;

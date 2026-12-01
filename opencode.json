@@ -9,6 +9,12 @@
 				"WORKSPACE_ROOT": "."
 			},
 			"timeout": 30000
+		},
+		"servers": {
+			"sentry": {
+				"type": "remote",
+				"url": "https://mcp.sentry.dev/mcp/uncletopia/gbans"
+			}
 		}
 	}
 }

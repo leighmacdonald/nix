@@ -7,7 +7,7 @@ let
   # local socket allows `rmpc addyt` to function.
   listenAddress = "0.0.0.0";
   port = 6600;
-  musicDirectory = "/storage/music/root";
+  musicDirectory = "/storage/music";
 in
 {
   environment = {

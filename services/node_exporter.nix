@@ -1,5 +1,6 @@
 {
-  networking.firewall.allowedTCPPorts = [ 9100 ];
+  # Reachable from the tailnet only, not the LAN or public internet.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 9100 ];
   services.prometheus = {
     exporters = {
       node = {
