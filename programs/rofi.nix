@@ -2,13 +2,13 @@
   programs.rofi = {
     enable = true;
     #            font = "JetBrainsMono Nerd Font 18";
-    modes = [
-      "drun"
-      "window"
-      "run"
-    ];
-    extraConfig = {
+    settings = {
       run-command = "uwsm app -- {cmd}";
+      modes = [
+        "drun"
+        "window"
+        "run"
+      ];
     };
   };
 }

@@ -45,9 +45,13 @@ in
     };
     mpdris2 = {
       enable = true;
-      mpd = {
-        inherit musicDirectory;
-        host = "/tmp/mpd_socket";
+      settings = {
+        Connection = {
+          host = "/tmp/mpd_socket";
+        };
+        Library = {
+          music_dir = musicDirectory;
+        };
       };
     };
   };

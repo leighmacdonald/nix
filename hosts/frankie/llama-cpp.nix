@@ -58,27 +58,34 @@ in
   services.llama-swap = {
     # Port 8080 is served by rtk-proxy (see ./rtk.nix); llama-swap only needs
     # to be reachable locally from there.
-    port = 8081;
+    port = 8080;
     listenAddress = "127.0.0.1";
     enable = true;
     package = pkgsUnstable.llama-swap;
     openFirewall = false;
+    # The module's build-time validation (llama-swap -validate) would fail on
+    # the ${env.*} references below, since the keys only exist at runtime in
+    # /etc/llama-swap/envfile (sops llama_env secret). The references are
+    # substituted by llama-swap itself at startup. Note: $(env.X) is NOT a
+    # valid macro - it passes validation but stays a literal string, silently
+    # breaking auth.
+    validateConfigFile = false;
     settings = {
       globalTTL = 1800;
-      apiKeys = [
-        "\${env.API_KEY_1}"
-        "\${env.API_KEY_2}"
-      ];
+      # apiKeys = [
+      #   "\${env.API_KEY_1}"
+      #   "\${env.API_KEY_2}"
+      # ];
       macros = {
         inherit models_dir;
         inherit binary;
         docker_bin = "${pkgs.docker}/bin/docker";
         common_args = "--fit on -fitt 1024 --no-webui";
       };
-      # apiKeys = [
-      #   "$(env.API_KEY_1)"
-      #   "$(env.API_KEY_2)"
-      # ];
+      apiKeys = [
+        "$(env.API_KEY_1)"
+        "$(env.API_KEY_2)"
+      ];
       models = {
         #               --spec-type draft-mtp \
         #--spec-draft-n-max 7 \

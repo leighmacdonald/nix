@@ -22,7 +22,7 @@
     ./services.nix
     #./ollama.nix
     ./llama-cpp.nix
-    ./rtk.nix
+    #./rtk.nix
 
     ../../env/locale.nix
     ../../env/console.nix

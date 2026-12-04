@@ -94,7 +94,7 @@
     };
     inherit username;
     homeDirectory = "/home/${username}";
-    stateVersion = "26.05"; # Please read the comment before changing.
+    stateVersion = "26.11"; # Please read the comment before changing.
     packages = with pkgs; [
       sops
       ssh-to-age
@@ -145,6 +145,7 @@
       inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.orca
     ];
     sessionVariables = {
+      TZ = "America/Edmonton";
       LIBVA_DRIVER_NAME = "nvidia";
       __GLX_VENDOR_LIBRARY_NAME = "nvidia";
       EDITOR = "${nvim}/bin/nvim";

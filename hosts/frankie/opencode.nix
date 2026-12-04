@@ -62,7 +62,7 @@ in
   };
 
   programs.opencode = {
-    tui = {
+    cli = {
       theme = "ayu-dark";
       scroll_speed = 3;
       scroll_acceleration = {
@@ -130,14 +130,7 @@ in
         govulncheck
         pgcli
         netcat-gnu
-      ])
-      ++ [
-        # pkgsUnstable's nilaway is compiled with Go 1.27, whose go/ssa
-        # panics ("unexpected expr: *ast.KeyValueExpr") on nilaway's test
-        # corpus, so its derivation fails and isn't on the binary cache.
-        # Stable uses Go 1.26 and is the same nilaway version.
-        pkgs.nilaway
-      ];
+      ]);
     package = opencode2;
     agents = {
       code-reviewer = ''

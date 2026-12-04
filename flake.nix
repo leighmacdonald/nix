@@ -3,7 +3,7 @@
 
   inputs = {
     impermanence.url = "github:nix-community/impermanence";
-    
+
     nixcord.url = "github:4evy/nixcord";
 
     disko = {
@@ -13,12 +13,12 @@
 
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
 
     stylix = {
-      url = "github:nix-community/stylix/release-26.05";
+      url = "github:nix-community/stylix/release-26.11";
       # inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
@@ -34,78 +34,73 @@
     # obs-mpd-status.url = "path:/projects/obs-mpd-status";
   };
 
-  outputs =
-    {
-      nixpkgs,
-      home-manager,
-      llm-agents,
-      stylix,
-      nvim,
-      ...
-    }@inputs:
-    let
-      username = "leigh";
-    in
-    {
-      nixosConfigurations = {
-        frankie =
-          let
-            hostName = "frankie";
-            specialArgs = {
-              inherit username;
-              inherit hostName;
-              inherit inputs;
-              # inherit llm-agents;
-              inherit nvim;
-              pkgsUnstable = import inputs.nixpkgs-unstable {
-                system = "x86_64-linux";
-                config = {
-                  allowUnfree = true;
-                };
+  outputs = {
+    nixpkgs,
+    home-manager,
+    llm-agents,
+    stylix,
+    nvim,
+    ...
+  } @ inputs: let
+    username = "leigh";
+  in {
+    nixosConfigurations = {
+      frankie = let
+        hostName = "frankie";
+        specialArgs = {
+          inherit username;
+          inherit hostName;
+          inherit inputs;
+          # inherit llm-agents;
+          inherit nvim;
+          pkgsUnstable = import inputs.nixpkgs-unstable {
+            system = "x86_64-linux";
+            config = {
+              allowUnfree = true;
+            };
+          };
+        };
+      in
+        nixpkgs.lib.nixosSystem {
+          inherit specialArgs;
+          system = "x86_64-linux";
+          modules = [
+            {nixpkgs.overlays = [llm-agents.overlays.shared-nixpkgs];}
+            # hyprland.homeManagerModules.default
+            ./hosts/${hostName}
+            {
+              home-manager = {
+                extraSpecialArgs = inputs // specialArgs;
               };
-            };
-          in
-          nixpkgs.lib.nixosSystem {
-            inherit specialArgs;
-            system = "x86_64-linux";
-            modules = [
-              { nixpkgs.overlays = [ llm-agents.overlays.shared-nixpkgs ]; }
-              # hyprland.homeManagerModules.default
-              ./hosts/${hostName}
-              {
-                home-manager = {
-                  extraSpecialArgs = inputs // specialArgs;
-                };
-              }
-            ];
-          };
+            }
+          ];
+        };
 
-        rupert =
-          let
-            hostName = "rupert";
-            specialArgs = {
-              inherit username;
-              inherit hostName;
-              inherit inputs;
-            };
-          in
-          nixpkgs.lib.nixosSystem {
-            inherit specialArgs;
-            system = "x86_64-linux";
-            modules = [
-              ./hosts/${hostName}
-              stylix.nixosModules.stylix
-              home-manager.nixosModules.home-manager
-              {
-                home-manager = {
-                  useGlobalPkgs = true;
-                  useUserPackages = true;
-                  extraSpecialArgs = inputs // specialArgs;
-                  users.${username} = import ./hosts/${hostName}/home.nix;
-                };
-              }
-            ];
-          };
-      };
+      rupert = let
+        hostName = "rupert";
+        specialArgs = {
+          inherit username;
+          inherit hostName;
+          inherit inputs;
+        };
+      in
+        nixpkgs.lib.nixosSystem {
+          inherit specialArgs;
+          system = "x86_64-linux";
+          modules = [
+            ./hosts/${hostName}
+            stylix.nixosModules.stylix
+            home-manager.nixosModules.home-manager
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                extraSpecialArgs = inputs // specialArgs;
+                users.${username} = import ./hosts/${hostName}/home.nix;
+              };
+            }
+          ];
+        };
     };
+  };
 }

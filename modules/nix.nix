@@ -1,5 +1,4 @@
-{ username, ... }:
-{
+{username, ...}: {
   nixpkgs.config.allowUnsupportedSystem = false;
   nix = {
     settings = {
@@ -7,7 +6,7 @@
       # apply flake nixConfig (e.g. llm-agents' numtide cache) without warnings
       accept-flake-config = true;
       #secret-key-files = "/var/secrets/cache-private-key.pem";
-      trusted-users = [ username ];
+      trusted-users = [username];
       extra-platforms = [
         "x86_64-linux"
       ];
@@ -35,7 +34,7 @@
   };
 
   system = {
-    stateVersion = "26.05";
+    stateVersion = "26.11";
     copySystemConfiguration = false;
   };
 }

@@ -38,7 +38,7 @@ Use the mcp_nix server.
 
 ## Flake inputs
 
-nixpkgs `nixos-26.05` + `nixpkgs-unstable`, home-manager/stylix `release-26.05`, plus sops-nix, disko, impermanence, nixcord, nvf, llm-agents, nixos-hardware.
+nixpkgs `nixos-26.11` + `nixpkgs-unstable`, home-manager/stylix `release-26.11`, plus sops-nix, disko, impermanence, nixcord, nvf, llm-agents, nixos-hardware.
 
 ## Secrets (sops-nix)
 

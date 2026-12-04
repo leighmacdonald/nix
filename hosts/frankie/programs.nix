@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   environment = {
     pathsToLink = [
       "/share/applications"
@@ -12,9 +9,6 @@
       wget
       home-manager
       aspell
-      aspellDicts.en
-      aspellDicts.en-computers
-      aspellDicts.en-science
       nfs-utils
       unzip
       unrar
