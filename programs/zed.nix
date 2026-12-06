@@ -70,7 +70,7 @@ in {
         default_profile = "ask";
         default_model = {
           provider = "mtp-llama";
-          model = "Qwen3.8-27B-UD-Q4_K_XL";
+          model = "Qwen4-35B-A3B";
           enable_thinking = true;
         };
         inline_alternatives = [
@@ -81,8 +81,8 @@ in {
           }
           {
             provider = "mtp-llama";
-            model = "codegemma-7b-f16";
-            enable_thinking = false;
+            model = "Qwen4-35B-A3B";
+            enable_thinking = true;
           }
           {
             provider = "mtp-llama";
@@ -154,7 +154,7 @@ in {
       language_models = {
         openai_compatible = {
           mtp-llama = {
-            api_url = "http://frankie.roto.lol:8080/v1";
+            api_url = "http://127.0.0.1:8080/v1";
             available_models = [
               {
                 name = "Qwen3.8-27B-UD-Q4_K_XL";
@@ -172,6 +172,20 @@ in {
               }
               {
                 name = "Qwen3.8-27B-UD-Q4_K_M";
+                max_tokens = 128000;
+                max_output_tokens = 64000;
+                max_completion_tokens = 1024;
+                reasoning_effort = "max";
+                capabilities = {
+                  tools = true;
+                  images = true;
+                  parallel_tool_calls = true;
+                  prompt_cache_key = true;
+                  chat_completions = true;
+                };
+              }
+              {
+                name = "Qwen4-35B-A3B";
                 max_tokens = 128000;
                 max_output_tokens = 64000;
                 max_completion_tokens = 1024;

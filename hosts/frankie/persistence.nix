@@ -52,6 +52,10 @@
     ];
     files = [
       "/etc/machine-id"
+      # Keep the SSH host identity across reboots (root is tmpfs), otherwise
+      # ssh-keygen regenerates it and clients see a host key change.
+      "/etc/ssh/ssh_host_ed25519_key"
+      "/etc/ssh/ssh_host_ed25519_key.pub"
     ];
     users.${username} = {
       directories = [

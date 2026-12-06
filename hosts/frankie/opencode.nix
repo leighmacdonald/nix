@@ -90,8 +90,9 @@ in
     };
     enable = true;
     enableMcpIntegration = false; # prefer per project configs
-    extraPackages =
-      (with pkgsUnstable; [
+    extraPackages = (
+      with pkgsUnstable;
+      [
         uv
         nodejs
         shfmt
@@ -130,7 +131,8 @@ in
         govulncheck
         pgcli
         netcat-gnu
-      ]);
+      ]
+    );
     package = opencode2;
     agents = {
       code-reviewer = ''
@@ -308,6 +310,29 @@ in
               name = "Qwen3.8-27B-UD-Q4_K_M";
               limit = {
                 context = 128000;
+                output = 65536;
+              };
+              "reasoning" = true;
+              "options" = {
+                "reasoningEffort" = "xhigh";
+              };
+              modalities = {
+                input = [
+                  "text"
+                  "image"
+                ];
+                output = [
+                  "text"
+                ];
+              };
+            };
+            # Matches the llama-swap model key (also aliased as qwen4-35b).
+            # Limit context mirrors llama-swap --ctx-size 200000; raise both
+            # together if moving toward Qwen4's native 1M context.
+            "Qwen4-35B-A3B-UD-IQ4_XS" = {
+              name = "Qwen4-35B-A3B-UD-IQ4_XS";
+              limit = {
+                context = 200000;
                 output = 65536;
               };
               "reasoning" = true;

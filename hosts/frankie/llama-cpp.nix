@@ -7,11 +7,22 @@
 }:
 let
   models_dir = "/projects/models";
-  binary = "${
+  # Pinned llama.cpp has the qwen4exp architecture but predates upstream
+  # commit 74e7f446 ("model: qwen4", #33626): it lacks the qwen4
+  # pre-tokenizer and the 40-layer Qwen4-35B-A3B variant. Backport just the
+  # runtime parts of that commit until nixpkgs-unstable catches up.
+  llamaCpp =
     (pkgsUnstable.llama-cpp.override {
       cudaSupport = true;
-    })
-  }/bin/llama-server";
+      rocmSupport = false;
+      metalSupport = false;
+      # Enable BLAS for optimized CPU layer performance (OpenBLAS)
+      # blasSupport = true;
+    }).overrideAttrs
+      (prev: {
+        patches = (prev.patches or [ ]) ++ [ ./llama-cpp-qwen4.patch ];
+      });
+  binary = "${llamaCpp}/bin/llama-server";
 in
 {
   hardware.nvidia-container-toolkit.enable = lib.mkForce true;
@@ -29,13 +40,7 @@ in
       pkgs.python314Packages.huggingface-hub
       pkgs.python314Packages.hf-transfer
       pkgsUnstable.llama-swap
-      (pkgsUnstable.llama-cpp.override {
-        cudaSupport = true;
-        rocmSupport = false;
-        metalSupport = false;
-        # Enable BLAS for optimized CPU layer performance (OpenBLAS)
-        # blasSupport = true;
-      })
+      llamaCpp
     ];
   };
   users.groups.llama-swap = { };
@@ -50,6 +55,9 @@ in
   system.activationScripts.downloadModels = ''
     mkdir -p /projects/models
     chown -R ${username}:lusers /projects/models
+    # Firefox/HF downloads can leave files mode 600; llama-swap runs as its
+    # own user and must be able to read the models.
+    chmod -R a+rX /projects/models
     # Add commands or derivations to populate your models here
   '';
   systemd.services.llama-swap.serviceConfig = {
@@ -63,12 +71,8 @@ in
     enable = true;
     package = pkgsUnstable.llama-swap;
     openFirewall = false;
-    # The module's build-time validation (llama-swap -validate) would fail on
-    # the ${env.*} references below, since the keys only exist at runtime in
-    # /etc/llama-swap/envfile (sops llama_env secret). The references are
-    # substituted by llama-swap itself at startup. Note: $(env.X) is NOT a
-    # valid macro - it passes validation but stays a literal string, silently
-    # breaking auth.
+    # Build-time validation stays disabled; model cmds rely on llama-swap's
+    # own ${binary}/${models_dir}/${PORT} macros, resolved at startup.
     validateConfigFile = false;
     settings = {
       globalTTL = 1800;
@@ -82,10 +86,8 @@ in
         docker_bin = "${pkgs.docker}/bin/docker";
         common_args = "--fit on -fitt 1024 --no-webui";
       };
-      apiKeys = [
-        "$(env.API_KEY_1)"
-        "$(env.API_KEY_2)"
-      ];
+      # No apiKeys: llama-swap serves unauthenticated requests. The envfile
+      # secret is still consumed by opencode's web UI (see ./opencode.nix).
       models = {
         #               --spec-type draft-mtp \
         #--spec-draft-n-max 7 \
@@ -168,6 +170,51 @@ in
               --reasoning on \
               --reasoning-preserve \
               --chat-template-kwargs '{\"reasoning-effort\": \"xhigh\"}' \
+              --port \${PORT}";
+        };
+
+        # Qwen4-35B-A3B (qwen4exp MoE, 35B/3B-active + 20B n-gram engram +
+        # 2B MTP, image-text-to-text, native 1M ctx). UD-IQ4_XS = 2 shards,
+        # ~32 GB download; shard 2 is the engram, kept on SSD via mmap +
+        # lazy-mode + CPU tensor override. MTP head is built into the quant
+        # (no -md needed); Unsloth recommends draft-mtp at depth 2.
+        # No ${common_args}: --fit aborts when -ot is set, and -ngl auto leaves
+        # no VRAM for the MTP draft context. -ngl 36 leaves ~2.7 GiB headroom.
+        # Thinking-mode sampling per Unsloth. NOTE: the Qwen4 template kwarg
+        # is reasoning_effort (underscore) and this llama.cpp has a native
+        # --reasoning-effort flag - NOT the --chat-template-kwargs
+        # '{"reasoning-effort":...}' used by the Qwen3.8 entries above.
+        "Qwen4-35B-A3B-UD-IQ4_XS" = {
+          name = "Qwen4-35B-A3B-UD-IQ4_XS";
+          aliases = [
+            "qwen4-35b"
+            "Qwen4-35B-A3B"
+          ];
+          cmd = "\${binary} \
+              -m \${models_dir}/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+              -ngl 36 --no-webui \
+              --ctx-size 200000 \
+              --kv-unified \
+              -fa on --jinja \
+              --cache-ram -1 \
+              --cache-type-k q4_0 \
+              --cache-type-v q4_0 \
+              --load-mode mmap \
+              --lazy-mode on \
+              -ot per_layer_token_embd=CPU \
+              --mmproj \${models_dir}/Qwen4-35B-A3B-mmproj-BF16.gguf \
+              --no-mmproj-offload \
+              --spec-type draft-mtp \
+              --spec-draft-n-max 2 \
+              --temp 1.0 \
+              --min-p 0.0 \
+              --top-k 20 \
+              --top-p 0.95 \
+              --presence-penalty 0.0 \
+              --repeat-penalty 1.0 \
+              --reasoning on \
+              --reasoning-preserve \
+              --reasoning-effort xhigh \
               --port \${PORT}";
         };
       };
