@@ -262,7 +262,7 @@ in
           npm = "@ai-sdk/openai-compatible";
           name = "local";
           options = {
-            baseURL = "http://frankie.roto.lol:8080/v1";
+            baseURL = "http://127.0.0.1:8080/v1";
             apiKey = "{file:~/.config/opencode/apikey}";
           };
           models = {
@@ -286,8 +286,8 @@ in
                 ];
               };
             };
-            "Qwen3.8-27B-Uncensored" = {
-              name = "Qwen3.8-27B-Uncensored";
+            "Qwen4-35B-A3B" = {
+              name = "Qwen4-35B-A3B";
               limit = {
                 context = 200000;
                 output = 65536;
