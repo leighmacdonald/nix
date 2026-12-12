@@ -5,7 +5,11 @@
     openFirewall = true;
     #dataDir = "/backup/config/bazarr";
     user = username;
-    listenPort = 6767;
     group = "lusers";
+    settings = {
+      general = {
+        port = 6767;
+      };
+    };
   };
 }

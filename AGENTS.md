@@ -50,3 +50,4 @@ Age keys in `.sops.yaml` for admin + 5 servers. Per-host encrypted secrets at `h
 - **Initial deploy** uses `nixos-anywhere` with `fakeroot/` extra files; fix permissions after first boot: `sudo chown $USER:lusers /home/$USER /home/$USER/.ssh`
 - **direnv** — run `direnv allow` on first use (`.envrc` loads nix)
 - **vllm** — frankie has `permittedInsecurePackages` for `python3.14-vllm`
+- **hyprland 0.57+ ignores `hyprland.conf`** — `hosts/frankie/hyprland.nix` must set `wayland.windowManager.hyprland.configType = "lua"`; anything written as hyprlang is silently dropped (no error, `hyprctl configerrors` stays empty). Hyprland's rotation is the opposite direction of sway's, so sway `transform 270` is hyprland `transform 1`.

@@ -10,31 +10,72 @@
   osd_player = "mpd";
   terminal = "${pkgsUnstable.foot}/bin/foot";
   menu = "rofi -show drun -show-icons";
-  # sway: Mod+Shift+s (slurp -> grim -> save+clipboard)
-  screenshot = ''
-    selection=$(slurp -d) && grim -g "$selection" - | tee ~/screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy
+  osd = "${pkgs.swayosd}/bin/swayosd-client --monitor ${osd_display}";
+  osdPlayer = "${pkgs.swayosd}/bin/swayosd-client --monitor ${osd_display} --player=${osd_player}";
+  # sway: Mod+Shift+s (slurp -> grim -> save+clipboard). Kept in a script so
+  # the shell substitutions survive the compositor config untouched.
+  screenshot = pkgs.writeShellScript "screenshot-region" ''
+    mkdir -p "$HOME/screenshots"
+    selection=$(${pkgs.slurp}/bin/slurp -d) || exit 1
+    ${pkgs.grim}/bin/grim -g "$selection" - \
+      | tee "$HOME/screenshots/$(date +%Y-%m-%d_%H-%M-%S).png" \
+      | ${pkgs.wl-clipboard}/bin/wl-copy
   '';
+
+  # Hyprland >= 0.57 only reads hyprland.lua, so everything below is the Lua
+  # API: hl.config() for options, hl.monitor()/hl.workspace_rule() for rules,
+  # hl.bind(key, hl.dsp.*(...)) for keybinds.
+  lua = lib.generators.mkLuaInline;
+
+  # hl.bind("SUPER + Q", <dispatcher>)
+  bind = keys: dispatcher: { _args = [ keys (lua dispatcher) ]; };
+
+  # sway: Mod+h/j/k/l and Mod+arrows -> focus / Mod+Shift+... -> move
+  focusDirs = [
+    {
+      keys = ["H" "left"];
+      dir = "l";
+    }
+    {
+      keys = ["J" "down"];
+      dir = "d";
+    }
+    {
+      keys = ["K" "up"];
+      dir = "u";
+    }
+    {
+      keys = ["L" "right"];
+      dir = "r";
+    }
+  ];
+
   # sway: Mod+1..0 workspaces, Mod+Shift+1..0 move container to workspace
-  workspaceBinds =
-    builtins.concatMap (
-      w: [
-        "$mod, ${w}, workspace, ${w}"
-        "$mod SHIFT, ${w}, movetoworkspace, ${w}"
-      ]
-    ) [
-      "1"
-      "2"
-      "3"
-      "4"
-      "5"
-      "6"
-      "7"
-      "8"
-      "9"
-      "0"
-    ];
+  # (sway maps key 0 to workspace number 10)
+  workspaceBinds = builtins.concatMap (w: let
+    id = if w == "0" then "10" else w;
+  in [
+    (bind "SUPER + ${w}" "hl.dsp.focus({ workspace = ${id} })")
+    (bind "SUPER + SHIFT + ${w}" "hl.dsp.window.move({ workspace = ${id}, follow = true })")
+  ]) [
+    "1"
+    "2"
+    "3"
+    "4"
+    "5"
+    "6"
+    "7"
+    "8"
+    "9"
+    "0"
+  ];
+
 in {
   stylix.targets.hyprland.enable = true;
+
+  # Polkit authentication agent for both graphical sessions (hyprland and
+  # sway): systemd user service bound to graphical-session.target.
+  services.hyprpolkitagent.enable = true;
 
   # Wallpapers per output, mirroring sway's `bg = "... fill"` set.
   services.hyprpaper = {
@@ -74,179 +115,205 @@ in {
 
   wayland.windowManager.hyprland = {
     enable = true;
-    # sway config is hyprlang-equivalent territory; keep it explicit so the
-    # generated file is ~/.config/hypr/hyprland.conf.
-    configType = "hyprlang";
+    # Hyprland 0.57 dropped hyprlang support: only hyprland.lua is read, and it
+    # silently ignores a stray hyprland.conf.
+    configType = "lua";
     package = pkgs.hyprland;
     portalPackage = pkgs.xdg-desktop-portal-hyprland;
     systemd = {
       enable = true;
-      xdgAutostart = true;
+      enableXdgAutostart = true;
       variables = ["--all"];
     };
 
     settings = {
-      "$mod" = "SUPER";
-      "$terminal" = terminal;
-      "$menu" = menu;
-      "$osd" = "${pkgs.swayosd}/bin/swayosd-client --monitor ${osd_display}";
-      "$osdPlayer" = "${pkgs.swayosd}/bin/swayosd-client --monitor ${osd_display} --player=${osd_player}";
-      "$screenshot" = screenshot;
-
       ####################################################################
       # Outputs / workspaces - identical geometry to programs/sway.nix
-      # sway transform 270 => hyprland transform 3, sway 90 => 1.
+      # Hyprland rotates counter-clockwise for a given transform where sway
+      # (wlroots) rotates clockwise, so sway's transform 270 (DP-1) is
+      # hyprland's 1 and sway's 90 (HDMI-A-1) is hyprland's 3.
       ####################################################################
       monitor = [
-        "DP-1,2560x1440@59.95,6400x680,1,transform,3"
-        "HDMI-A-1,2560x1440@59.95,1120x680,1,transform,1"
-        "DP-2,3840x2160@144,2560x1080,1"
-        "DP-3,1920x1080@119.98,3507x0,1"
-        ",preferred,auto,1"
+        {
+          output = "DP-1";
+          mode = "2560x1440@59.95";
+          position = "6400x680";
+          scale = 1;
+          transform = 1;
+        }
+        {
+          output = "HDMI-A-1";
+          mode = "2560x1440@59.95";
+          position = "1120x680";
+          scale = 1;
+          transform = 3;
+        }
+        {
+          output = "DP-2";
+          mode = "3840x2160@144";
+          position = "2560x1080";
+          scale = 1;
+        }
+        {
+          output = "DP-3";
+          mode = "1920x1080@119.98";
+          position = "3507x0";
+          scale = 1;
+        }
+        # fallback for anything unconfigured
+        {
+          output = "";
+          mode = "preferred";
+          position = "auto";
+          scale = 1;
+        }
       ];
 
-      workspace = [
-        "1, monitor:HDMI-A-1"
-        "2, monitor:DP-2"
-        "3, monitor:DP-1"
-        "4, monitor:DP-3"
+      workspace_rule = [
+        {
+          workspace = "1";
+          monitor = "HDMI-A-1";
+        }
+        {
+          workspace = "2";
+          monitor = "DP-2";
+        }
+        {
+          workspace = "3";
+          monitor = "DP-1";
+        }
+        {
+          workspace = "4";
+          monitor = "DP-3";
+        }
       ];
 
-      general = {
-        layout = "dwindle";
-        # sway: window.border = 1, no gaps
-        border_size = 1;
-        gaps_in = 0;
-        gaps_out = 0;
-        # sway: DP-2 allow_tearing = yes
-        allow_tearing = true;
-        # stylix overrides col.active_border / col.inactive_border
-        resize_on_border = true;
-      };
+      config = {
+        general = {
+          layout = "dwindle";
+          # sway: window.border = 1, no gaps
+          border_size = 1;
+          gaps_in = 0;
+          gaps_out = 0;
+          # sway: DP-2 allow_tearing = yes
+          allow_tearing = true;
+          # stylix overrides col.active_border / col.inactive_border
+          resize_on_border = true;
+        };
 
-      decoration = {
-        # sway has no client-side rounding
-        rounding = 0;
-        drop_shadow = false;
-      };
+        decoration = {
+          # sway has no client-side rounding
+          rounding = 0;
+          shadow.enabled = false;
+        };
 
-      dwindle = {
-        # behave more like sway/i3: keep the split direction of the parent
-        preserve_split = true;
-        force_split = 2;
-      };
+        dwindle = {
+          # behave more like sway/i3: keep the split direction of the parent
+          preserve_split = true;
+          force_split = 2;
+        };
 
-      misc = {
-        disable_hyprland_logo = true;
-        disable_splash = true;
-        force_default_wallpaper = 0;
-        vfr = true;
-      };
+        misc = {
+          disable_hyprland_logo = true;
+          force_default_wallpaper = 0;
+        };
 
-      input = {
-        # sway: type:pointer accel_profile flat, pointer_accel 0
-        accel_profile = "flat";
-        sensitivity = 0;
+        input = {
+          # sway: type:pointer accel_profile flat, pointer_accel 0
+          accel_profile = "flat";
+          sensitivity = 0;
+        };
       };
 
       ####################################################################
       # Keybinds - one-for-one with programs/sway.nix
       ####################################################################
-      bind = [
-        # sway: Mod+Return / Mod+d
-        "$mod, Return, exec, $terminal"
-        "$mod, D, exec, $menu"
-
-        # sway: Mod+Shift+q
-        "$mod SHIFT, Q, killactive,"
-
-        # sway: Mod+h/j/k/l and Mod+arrows -> focus
-        "$mod, H, movefocus, l"
-        "$mod, J, movefocus, d"
-        "$mod, K, movefocus, u"
-        "$mod, L, movefocus, r"
-        "$mod, left, movefocus, l"
-        "$mod, down, movefocus, d"
-        "$mod, up, movefocus, u"
-        "$mod, right, movefocus, r"
-
-        # sway: Mod+Shift+h/j/k/l and Mod+Shift+arrows -> move
-        "$mod SHIFT, H, movewindow, l"
-        "$mod SHIFT, J, movewindow, d"
-        "$mod SHIFT, K, movewindow, u"
-        "$mod SHIFT, L, movewindow, r"
-        "$mod SHIFT, left, movewindow, l"
-        "$mod SHIFT, down, movewindow, d"
-        "$mod SHIFT, up, movewindow, u"
-        "$mod SHIFT, right, movewindow, r"
-
-        # sway: Mod+b splith, Mod+v splitv. Hyprland (dwindle) only has a
-        # toggle, so both keys toggle the split direction.
-        "$mod, B, togglesplit,"
-        "$mod, V, togglesplit,"
-
-        # sway: Mod+f fullscreen toggle
-        "$mod, F, fullscreen, 0"
-
-        # sway: Mod+Shift+space floating toggle
-        "$mod SHIFT, space, togglefloating,"
-
-        # sway: Mod+w layout tabbed -> grouped (tabbed) windows
-        "$mod, W, togglegroup,"
-
-        # sway: Mod+r mode resize (see submaps below)
-        "$mod, R, submap, resize"
-
-        # sway: Mod+Shift+minus move scratchpad, Mod+minus scratchpad show
-        "$mod SHIFT, minus, movetoworkspacesilent, special:scratchpad"
-        "$mod, minus, togglespecialworkspace, scratchpad"
-
-        # sway: Mod+Shift+c reload
-        "$mod SHIFT, C, exec, hyprctl reload"
-
-        # sway: Mod+Shift+e exec uwsm stop
-        "$mod SHIFT, E, exit,"
-
-        # sway: Mod+Shift+s screenshot
-        "$mod SHIFT, S, exec, $screenshot"
-
-        # sway: Mod+f11 / Mod+f12 nvidia power limit
-        "$mod, F11, exec, lact power-limit set 150"
-        "$mod, F12, exec, lact power-limit set 479"
-
-        # sway: XF86 audio/media keys via swayosd-client
-        ", XF86AudioRaiseVolume, exec, $osd --output-volume raise"
-        ", XF86AudioLowerVolume, exec, $osd --output-volume lower"
-        ", XF86AudioMute, exec, $osd --output-volume mute-toggle"
-        ", XF86AudioMicMute, exec, $osd --input-volume mute-toggle"
-        ", XF86AudioPlay, exec, $osdPlayer --playerctl play-pause"
-        ", XF86AudioNext, exec, $osdPlayer --playerctl next"
-        ", XF86AudioPrev, exec, $osdPlayer --playerctl prev"
-
-        # sway: bindsym --whole-window BTN_EXTRA -> mute mic (mouse:275)
-        ", mouse:275, exec, wpctl set-mute @DEFAULT_SOURCE@ toggle"
-
-        # scroll through workspaces (sway has this on the bar/Mod+scroll too)
-        "$mod, mouse_down, workspace, e+1"
-        "$mod, mouse_up, workspace, e-1"
-      ]
-      ++ workspaceBinds;
-    };
-
-    # sway: Mod+r -> resize mode
-    submaps.resize.settings = {
       bind =
         [
-          ", right, resizeactive, 10 0"
-          ", left, resizeactive, -10 0"
-          ", up, resizeactive, 0 -10"
-          ", down, resizeactive, 0 10"
-          ", l, resizeactive, 10 0"
-          ", h, resizeactive, -10 0"
-          ", k, resizeactive, 0 -10"
-          ", j, resizeactive, 0 10"
+          # sway: Mod+Return / Mod+d
+          (bind "SUPER + Return" "hl.dsp.exec_cmd(${lib.generators.toLua {} terminal})")
+          (bind "SUPER + D" "hl.dsp.exec_cmd(${lib.generators.toLua {} menu})")
+
+          # sway: Mod+Shift+q
+          (bind "SUPER + SHIFT + Q" "hl.dsp.window.close()")
         ]
-        ++ lib.lists.forEach [ "escape" "Return" ] (k: ", ${k}, submap, reset");
+        # sway: Mod+h/j/k/l and Mod+arrows -> focus
+        ++ builtins.concatMap (d: map (k: bind "SUPER + ${k}" "hl.dsp.focus({ direction = \"${d.dir}\" })") d.keys) focusDirs
+        # sway: Mod+Shift+h/j/k/l and Mod+Shift+arrows -> move
+        ++ builtins.concatMap (d: map (k: bind "SUPER + SHIFT + ${k}" "hl.dsp.window.move({ direction = \"${d.dir}\" })") d.keys) focusDirs
+        ++ [
+          # sway: Mod+b splith, Mod+v splitv. Hyprland (dwindle) only has a
+          # toggle, so both keys toggle the split direction.
+          (bind "SUPER + B" "hl.dsp.layout(\"togglesplit\")")
+          (bind "SUPER + V" "hl.dsp.layout(\"togglesplit\")")
+
+          # sway: Mod+f fullscreen toggle
+          (bind "SUPER + F" "hl.dsp.window.fullscreen({ action = \"toggle\", mode = \"fullscreen\" })")
+
+          # sway: Mod+Shift+space floating toggle
+          (bind "SUPER + SHIFT + space" "hl.dsp.window.float({ action = \"toggle\" })")
+
+          # sway: Mod+w layout tabbed -> grouped (tabbed) windows
+          (bind "SUPER + W" "hl.dsp.group.toggle()")
+
+          # sway: Mod+r mode resize (see submaps below)
+          (bind "SUPER + R" "hl.dsp.submap(\"resize\")")
+
+          # sway: Mod+Shift+minus move scratchpad, Mod+minus scratchpad show
+          (bind "SUPER + SHIFT + minus" "hl.dsp.window.move({ workspace = \"special:scratchpad\", follow = false })")
+          (bind "SUPER + minus" "hl.dsp.workspace.toggle_special(\"scratchpad\")")
+
+          # sway: Mod+Shift+c reload
+          (bind "SUPER + SHIFT + C" "hl.dsp.reload_config()")
+
+          # sway: Mod+Shift+e exec uwsm stop
+          (bind "SUPER + SHIFT + E" "hl.dsp.exit()")
+
+          # sway: Mod+Shift+s screenshot
+          (bind "SUPER + SHIFT + S" "hl.dsp.exec_cmd(${lib.generators.toLua {} screenshot})")
+
+          # sway: Mod+f11 / Mod+f12 nvidia power limit
+          (bind "SUPER + F11" "hl.dsp.exec_cmd(\"lact power-limit set 150\")")
+          (bind "SUPER + F12" "hl.dsp.exec_cmd(\"lact power-limit set 479\")")
+
+          # sway: XF86 audio/media keys via swayosd-client
+          (bind "XF86AudioRaiseVolume" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osd} --output-volume raise"})")
+          (bind "XF86AudioLowerVolume" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osd} --output-volume lower"})")
+          (bind "XF86AudioMute" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osd} --output-volume mute-toggle"})")
+          (bind "XF86AudioMicMute" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osd} --input-volume mute-toggle"})")
+          (bind "XF86AudioPlay" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osdPlayer} --playerctl play-pause"})")
+          (bind "XF86AudioNext" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osdPlayer} --playerctl next"})")
+          (bind "XF86AudioPrev" "hl.dsp.exec_cmd(${lib.generators.toLua {} "${osdPlayer} --playerctl prev"})")
+
+          # sway: bindsym --whole-window BTN_EXTRA -> mute mic (mouse:275)
+          (bind "mouse:275" "hl.dsp.exec_cmd(\"wpctl set-mute @DEFAULT_SOURCE@ toggle\")")
+
+          # scroll through workspaces (sway has this on the bar/Mod+scroll too)
+          (bind "SUPER + mouse_down" "hl.dsp.focus({ workspace = \"e+1\" })")
+          (bind "SUPER + mouse_up" "hl.dsp.focus({ workspace = \"e-1\" })")
+        ]
+        ++ workspaceBinds;
+
+      # sway: Mod+r -> resize mode
+      define_submap = {
+        _args = [
+          "resize"
+          (lua ''
+            function()
+              hl.bind("right", hl.dsp.window.resize({ x = 10, y = 0, relative = true }))
+              hl.bind("left", hl.dsp.window.resize({ x = -10, y = 0, relative = true }))
+              hl.bind("up", hl.dsp.window.resize({ x = 0, y = -10, relative = true }))
+              hl.bind("down", hl.dsp.window.resize({ x = 0, y = 10, relative = true }))
+              hl.bind("l", hl.dsp.window.resize({ x = 10, y = 0, relative = true }))
+              hl.bind("h", hl.dsp.window.resize({ x = -10, y = 0, relative = true }))
+              hl.bind("k", hl.dsp.window.resize({ x = 0, y = -10, relative = true }))
+              hl.bind("j", hl.dsp.window.resize({ x = 0, y = 10, relative = true }))
+              hl.bind("escape", hl.dsp.submap("reset"))
+              hl.bind("Return", hl.dsp.submap("reset"))
+            end
+          '')
+        ];
+      };
     };
   };
 }

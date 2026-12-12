@@ -7,21 +7,16 @@
 }:
 let
   models_dir = "/projects/models";
-  # Pinned llama.cpp has the qwen4exp architecture but predates upstream
-  # commit 74e7f446 ("model: qwen4", #33626): it lacks the qwen4
-  # pre-tokenizer and the 40-layer Qwen4-35B-A3B variant. Backport just the
-  # runtime parts of that commit until nixpkgs-unstable catches up.
+  # qwen4 support (upstream 74e7f446, "model: qwen4", #33626) is part of the
+  # llama.cpp 1.1.1 that nixpkgs-unstable pins, so no patch is needed.
   llamaCpp =
-    (pkgsUnstable.llama-cpp.override {
+    pkgsUnstable.llama-cpp.override {
       cudaSupport = true;
       rocmSupport = false;
       metalSupport = false;
       # Enable BLAS for optimized CPU layer performance (OpenBLAS)
       # blasSupport = true;
-    }).overrideAttrs
-      (prev: {
-        patches = (prev.patches or [ ]) ++ [ ./llama-cpp-qwen4.patch ];
-      });
+    };
   binary = "${llamaCpp}/bin/llama-server";
 in
 {
@@ -93,13 +88,22 @@ in
         #--spec-draft-n-max 7 \
         #--spec-draft-p-min 0.75 \
         # default, (off), low, medium, high or max
+        # Qwen3.8-27B (qwen35): hybrid SSM + full attention (interval 4), so
+        # only ~16/65 layers carry KV cache (~18 KB/token with q4_0). Native
+        # ctx is 262144 and all three quants ship a built-in MTP head
+        # (nextn_predict_layers=1), hence draft-mtp everywhere. 256K ctx costs
+        # ~5 GB KV: fits the 24 GB RTX 4090 at -ngl 65 with ~2 GiB headroom
+        # on the 17 GB UD-Q4_K_XL; that entry runs -ngl 62 for extra margin.
         "Qwen3.8-27B-UD-Q4_K_XL" = {
           name = "Qwen3.8-27B-UD-Q4_K_XL";
           cmd = "\${binary} \
               -m \${models_dir}/Qwen3.8-27B-UD-Q4_K_XL.gguf \
               --mmproj \${models_dir}/mmproj-F16.gguf \
-              -ngl 65  \
-              --ctx-size 200000 \
+              -ngl 62  \
+              --spec-type draft-mtp \
+              --spec-draft-n-max 5 \
+              --spec-draft-p-min 0.75 \
+              --ctx-size 262144 \
               --no-mmproj-offload \
               --kv-unified \
               -fa on --jinja \
@@ -126,7 +130,7 @@ in
               --spec-type draft-mtp \
               --spec-draft-n-max 5 \
               --spec-draft-p-min 0.75 \
-              --ctx-size 200000 \
+              --ctx-size 262144 \
               --no-mmproj-offload \
               --kv-unified \
               -fa on --jinja \
@@ -154,7 +158,7 @@ in
               --spec-type draft-mtp \
               --spec-draft-n-max 7 \
               --spec-draft-p-min 0.75 \
-              --ctx-size 128000 \
+              --ctx-size 262144 \
               --no-mmproj-offload \
               --kv-unified \
               -fa on --jinja \
@@ -193,7 +197,7 @@ in
           cmd = "\${binary} \
               -m \${models_dir}/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
               -ngl 36 --no-webui \
-              --ctx-size 200000 \
+              --ctx-size 262144 \
               --kv-unified \
               -fa on --jinja \
               --cache-ram -1 \

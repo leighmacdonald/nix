@@ -8,6 +8,15 @@
 }: let
   osd_display = "DP-3";
   osd_player = "mpd";
+  # swayidle is started for graphical-session.target and therefore also runs
+  # under hyprland (see hosts/frankie/hyprland.nix), so pick the right IPC.
+  dpms = pkgs.writeShellScript "dpms" ''
+    if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+      exec ${pkgs.hyprland}/bin/hyprctl dispatch dpms "$1"
+    else
+      exec ${pkgs.sway}/bin/swaymsg "output * dpms $1"
+    fi
+  '';
 in {
   services.swayidle = {
     enable = true;
@@ -19,8 +28,8 @@ in {
       #      }
       {
         timeout = 330;
-        command = "${pkgs.playerctl}/bin/playerctl pause; ${pkgsUnstable.sway}/bin/swaymsg 'output * dpms off'";
-        resumeCommand = "${pkgsUnstable.sway}/bin/swaymsg 'output * dpms on'";
+        command = "${pkgs.playerctl}/bin/playerctl pause; ${dpms} off";
+        resumeCommand = "${dpms} on";
       }
     ];
     #    events = [
@@ -53,7 +62,7 @@ in {
     enable = true;
   };
   wayland.windowManager.sway = {
-    package = pkgsUnstable.sway;
+    package = pkgs.sway;
     systemd = {
       enable = true;
       xdgAutostart = true;

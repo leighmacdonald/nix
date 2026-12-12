@@ -30,6 +30,8 @@
     ../../modules/documentation.nix
     ../../modules/secrets.nix
     ../../modules/nix.nix
+    ../../modules/ipv6-ra-address.nix
+    ../../modules/zswap.nix
 
     ../../services/docker.nix
     ../../services/node_exporter.nix
@@ -149,6 +151,9 @@
     };
     kernelModules = [ "kvm-intel" ];
     extraModulePackages = [ ];
+    # 8G box that already swaps ~5G under normal media-server load: a bigger
+    # compressed pool than the 25% default keeps far more pages off the disk.
+    zswap.maxPoolPercent = 35;
     #kernelPackages = pkgs.linuxPackages_;
     initrd = {
       availableKernelModules = [
@@ -220,18 +225,11 @@
     enableIPv6 = true;
     wireless.enable = false;
     # The ISP router does not offer SLAAC (RA has autonomous=off) and its
-    # DHCPv6 server answers "No addresses available for this interface",
-    # so the global address is pinned statically in the on-link /64 that
-    # the router advertises. Update the prefix here if the ISP renumbers.
-    interfaces.eno1.ipv6.addresses = [
-      {
-        address = "2001:56a:7426:6d00::201";
-        prefixLength = 64;
-      }
-    ];
-    # Static IPv6 would otherwise make dhcpcd disable Router Advertisements
-    # for eno1, and with them the IPv6 default route. Keep RS enabled; dhcpcd
-    # installs the default route from the router's RA.
+    # DHCPv6 server answers "No addresses available for this interface", so
+    # the global address is taken from the on-link /64 in the RA by
+    # ../../modules/ipv6-ra-address.nix. It used to be hardcoded here, which
+    # silently blackholed IPv6 after the ISP renumbered the prefix.
+    # Keep RS enabled so dhcpcd installs the RA default route.
     dhcpcd.IPv6rs = true;
     firewall = {
       enable = true;
@@ -245,6 +243,12 @@
       ];
       allowedUDPPorts = [ 27715 ];
     };
+  };
+
+  ipv6ra = {
+    enable = true;
+    interface = "eno1";
+    hostSuffix = "201";
   };
 
   nixpkgs = {

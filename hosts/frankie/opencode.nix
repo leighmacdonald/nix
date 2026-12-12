@@ -269,7 +269,7 @@ in
             "Qwen3.8-27B-UD-Q4_K_XL" = {
               name = "Qwen3.8-27B-UD-Q4_K_XL";
               limit = {
-                context = 200000;
+                context = 262144;
                 output = 65536;
               };
               "reasoning" = true;
@@ -289,7 +289,7 @@ in
             "Qwen4-35B-A3B" = {
               name = "Qwen4-35B-A3B";
               limit = {
-                context = 200000;
+                context = 262144;
                 output = 65536;
               };
               "reasoning" = true;
@@ -309,7 +309,7 @@ in
             "Qwen3.8-27B-UD-Q4_K_M" = {
               name = "Qwen3.8-27B-UD-Q4_K_M";
               limit = {
-                context = 128000;
+                context = 262144;
                 output = 65536;
               };
               "reasoning" = true;
@@ -327,12 +327,12 @@ in
               };
             };
             # Matches the llama-swap model key (also aliased as qwen4-35b).
-            # Limit context mirrors llama-swap --ctx-size 200000; raise both
+            # Limit context mirrors llama-swap --ctx-size 262144; raise both
             # together if moving toward Qwen4's native 1M context.
             "Qwen4-35B-A3B-UD-IQ4_XS" = {
               name = "Qwen4-35B-A3B-UD-IQ4_XS";
               limit = {
-                context = 200000;
+                context = 262144;
                 output = 65536;
               };
               "reasoning" = true;

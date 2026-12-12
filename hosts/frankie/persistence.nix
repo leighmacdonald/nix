@@ -62,6 +62,12 @@
         ".android"
         ".config/mozilla"
         ".config/vesktop"
+        # Discord login/session, settings and recent activity.
+        ".config/discord"
+        # KeePassXC runtime state: recently opened databases, browser-integration
+        # keys, window layout. (keepassxc.ini must be a real file, see
+        # programs/keepassxc.nix.)
+        ".config/keepassxc"
         ".config/mpd"
         ".config/input-remapper-2"
         ".config/obs-studio/"

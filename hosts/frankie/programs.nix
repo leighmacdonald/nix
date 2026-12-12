@@ -30,6 +30,15 @@
     ];
   };
   programs = {
+    # gamemoded + gamemoderun (performance governor, niceness, scheduler tweaks)
+    gamemode = {
+      enable = true;
+      settings = {
+        general = {
+          renice = 10;
+        };
+      };
+    };
     appimage = {
       enable = true;
       binfmt = true;
@@ -42,6 +51,12 @@
 
       extraPackages = with pkgs; [
         gamescope
+        # gamemoderun inside the Steam runtime / Proton prefixes so
+        # `gamemoderun %command%` works in launch options.
+        gamemode
+        # MangoHud inside the Steam runtime / Proton prefixes so
+        # `mangohud %command%` works in launch options.
+        mangohud
       ];
       extest.enable = true;
       gamescopeSession = {

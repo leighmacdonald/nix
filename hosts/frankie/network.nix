@@ -7,9 +7,15 @@
   #
   # The ISP router does not offer SLAAC (RA has autonomous=off) and its
   # DHCPv6 server answers "No addresses available for this interface",
-  # so the global address is pinned statically in the on-link /64 that
-  # the router advertises. Update the prefix here if the ISP renumbers.
+  # so the global address comes from ../../modules/ipv6-ra-address.nix,
+  # which reads the /64 out of the RA instead of hardcoding it. Pinning the
+  # prefix here used to break IPv6 silently whenever the ISP renumbered.
   networking.enableIPv6 = true;
+  ipv6ra = {
+    enable = true;
+    interface = "br0";
+    hostSuffix = "200";
+  };
   boot.kernel.sysctl = {
     "net.ipv6.conf.br0.accept_ra" = 2;
     "net.ipv6.conf.br0.autoconf" = 1;
@@ -31,12 +37,6 @@
           {
             "address" = "192.168.0.200";
             "prefixLength" = 24;
-          }
-        ];
-        ipv6.addresses = [
-          {
-            address = "2001:56a:7426:6d00::200";
-            prefixLength = 64;
           }
         ];
         # macAddress = "00:11:11:22:11:22";

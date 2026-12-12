@@ -43,6 +43,8 @@
     ../../modules/secrets.nix
     ../../modules/unfree.nix
     ../../modules/nix.nix
+    ../../modules/ipv6-ra-address.nix
+    ../../modules/zswap.nix
 
     ../../services/fwupd.nix
     ../../services/avahi.nix
@@ -52,9 +54,24 @@
     ../../services/ssh-agent.nix
     ../../services/tailscale.nix
   ];
+  # TF2 Cmd line
+  #  LD_PRELOAD=  gamescope --force-grab-cursor  -W 3840 -H 2160 -- env LD_PRELOAD="$LD_PRELOAD"  %command%
+  services.scx-loader = {
+    enable = true;
+    schedsPackages = [ pkgs.scx.full ];
+    config.default_sched = "scx_lavd";
+  };
   programs.ydotool = {
     enable = true;
     group = "lusers";
+  };
+  # created by programs.gamemode on hosts with it enabled
+  users.users.${username}.extraGroups = [ "gamemode" ];
+  # Secondary window manager next to sway. The home-manager config lives in
+  # hosts/frankie/hyprland.nix; this registers the session + portals only.
+  programs.hyprland = {
+    enable = true;
+    withUWSM = false;
   };
   hardware.uinput.enable = true;
   services.udev.extraRules = ''
@@ -63,6 +80,23 @@
   # fix password not working
   security.pam.services.swaylock = { };
   security.polkit.enable = true;
+  # File pickers, screencast, screenshots and the permission store for both
+  # graphical sessions. programs.hyprland already registers the hyprland portal;
+  # sway is configured through home-manager only, so its portal backend and
+  # interface mapping are wired up here.
+  xdg.portal = {
+    enable = true;
+    extraPortals = [ pkgs.xdg-desktop-portal-wlr ];
+    config.sway = {
+      # Use the gtk portal for everything except the wlr-specific interfaces.
+      default = [ "gtk" ];
+      "org.freedesktop.impl.portal.ScreenCast" = "wlr";
+      "org.freedesktop.impl.portal.Screenshot" = "wlr";
+      # gtk's Inhibit portal always answers success, which breaks idle-inhibit
+      # in firefox because sway/wlr never implements it.
+      "org.freedesktop.impl.portal.Inhibit" = "none";
+    };
+  };
   # TODO remove
   nixpkgs.config.permittedInsecurePackages = [
     "python3.14-vllm-0.16.0"

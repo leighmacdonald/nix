@@ -1,5 +1,6 @@
 {pkgs, ...}: {
   boot = {
+    kernelPackages = pkgs.linuxPackages_xanmod_latest;
     # kernelPackages = pkgs.linuxPackages_7_3;
     #kernelPackages = pkgs.linuxPackages_zen;
     kernelModules = ["kvm-intel"];

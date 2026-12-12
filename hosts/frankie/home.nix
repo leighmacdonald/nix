@@ -29,11 +29,12 @@
     #./discord.nix
     ./steam.nix
     ../../programs/sway.nix
-    #./hyprland
+    ./hyprland.nix
     ./opencode.nix
     #./mpd.nix
     ../../programs/jq.nix
     ../../programs/keepassxc.nix
+    ../../programs/mangohud.nix
     ../../programs/foot.nix
     #../../programs/qutebrowser.nix
     ../../programs/rmpc.nix
@@ -50,7 +51,9 @@
 
     ../../services/dunst.nix
     ../../services/flameshot.nix
-    #../../services/hyprpolkitagent.nix
+    # polkit agent (services/hyprpolkitagent.nix) is enabled from
+    # hosts/frankie/hyprland.nix because it serves both the hyprland and sway
+    # sessions.
     ../../services/gpg-agent.nix
   ];
 
